@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House VPS test</title>
+<style>
+body{margin:0;font:14px system-ui;background:#111;color:#eee}
+video{width:100%;max-height:38vh;object-fit:cover;background:#000;display:block}
+canvas{width:100%;background:#1b1b1b;display:block;touch-action:none}
+.bar{display:flex;gap:6px;padding:6px;flex-wrap:wrap}
+button,input{font:inherit;padding:8px 10px;border-radius:8px;border:0}
+button{background:#2d6cdf;color:#fff}input{flex:1;min-width:0}
+#st{padding:4px 8px;font-family:monospace;font-size:13px;white-space:pre-wrap}
+</style></head><body>
+<video id="v" playsinline muted autoplay></video>
+<div class="bar"><input id="srv" placeholder="Server link from Colab"><button id="go">Start</button><button id="cp">Copy log</button></div>
+<div id="st">Paste the server link, then Start.</div>
+<canvas id="c" width="800" height="800"></canvas>
+<script>
+const $=id=>document.getElementById(id), v=$('v'), c=$('c'), g=c.getContext('2d');
+$('srv').value = location.hash.slice(1) || localStorage.getItem('vpsSrv') || '';
+let map=null, track=[], last=null, running=false, log=[];
+function say(s){$('st').textContent=s}
+function draw(){
+  g.fillStyle='#1b1b1b';g.fillRect(0,0,800,800); if(!map) return;
+  const all=map.pts.concat(map.path); let xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const k=760/Math.max(x1-x0,y1-y0), T=p=>[20+(p[0]-x0)*k, 780-(p[1]-y0)*k];
+  g.fillStyle='#666'; for(const p of map.pts){const q=T(p);g.fillRect(q[0],q[1],1.5,1.5)}
+  g.fillStyle='#a33'; for(const p of map.path){const q=T(p);g.fillRect(q[0],q[1],2,2)}
+  g.strokeStyle='#4af';g.lineWidth=2;g.beginPath();track.forEach((p,i)=>{const q=T(p);i?g.lineTo(...q):g.moveTo(...q)});g.stroke();
+  if(last){const q=T([last.x,last.y]);g.fillStyle='#4f8';g.beginPath();g.arc(q[0],q[1],9,0,7);g.fill();
+    const n=Math.hypot(last.fx,last.fy)||1;g.strokeStyle='#4f8';g.lineWidth=4;g.beginPath();g.moveTo(...q);
+    g.lineTo(q[0]+last.fx/n*35,q[1]-last.fy/n*35);g.stroke();}
+}
+async function loop(){
+  const srv=$('srv').value.trim().replace(/\/$/,'');
+  while(running){
+    const t=performance.now();
+    const cv=document.createElement('canvas'), s=1280/Math.max(v.videoWidth,v.videoHeight);
+    cv.width=v.videoWidth*s; cv.height=v.videoHeight*s; cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85));
+    try{
+      const r=await (await fetch(srv+'/localize',{method:'POST',body:blob})).json();
+      const rt=Math.round(performance.now()-t);
+      if(r.ok&&r.inliers>=40){last=r;track.push([r.x,r.y]);draw();}
+      const line=`${new Date().toLocaleTimeString()} ${r.ok?'OK':'lost'} inl=${r.inliers??0}/${r.matches??0} x=${(r.x??0).toFixed(2)} y=${(r.y??0).toFixed(2)} h=${(r.h??0).toFixed(2)} srv=${r.ms}ms total=${rt}ms`;
+      log.push(line); say(line+(r.ok&&r.inliers<40?'\n(few inliers, ignored)':''));
+    }catch(e){say('Error: '+e.message);log.push('ERR '+e.message);await new Promise(r=>setTimeout(r,2000));}
+    await new Promise(r=>setTimeout(r,500));
+  }
+}
+$('go').onclick=async()=>{
+  if(running){running=false;$('go').textContent='Start';return}
+  const srv=$('srv').value.trim().replace(/\/$/,''); localStorage.setItem('vpsSrv',srv);
+  try{
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+    say('Loading map…'); map=await (await fetch(srv+'/map')).json(); draw();
+    running=true;$('go').textContent='Stop';loop();
+  }catch(e){say('Error: '+e.message)}
+};
+$('cp').onclick=()=>navigator.clipboard.writeText(log.join('\n')).then(()=>say('Log copied'));
+</script></body></html>
