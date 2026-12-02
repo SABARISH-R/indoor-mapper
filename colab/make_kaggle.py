@@ -24,10 +24,10 @@ for i, v in enumerate(sorted(glob.glob(str(ROOT/'**/*.mp4'),recursive=True)+glob
                     '-q:v','2',str(IMG/f'v{i}_%05d.jpg')], check=True)
 print(len(list(IMG.glob('*.jpg'))), 'frames')""")
 
-code("""# 3. Build the 3D map (ALIKED + LightGlue, EigenPlaces pairs). 20–60 min for ~1500 frames.
+code("""# 3. Build the 3D map (ALIKED + LightGlue, MegaLoc pairs). 20–60 min for ~1500 frames.
 from hloc import extract_features, match_features, reconstruction, pairs_from_retrieval
 import pycolmap
-retrieval_conf = extract_features.confs.get('eigenplaces', extract_features.confs['netvlad'])
+retrieval_conf = extract_features.confs['megaloc']
 feature_conf = extract_features.confs['aliked-n16']
 matcher_conf = match_features.confs['aliked+lightglue']
 refs = sorted(p.name for p in IMG.glob('*.jpg'))

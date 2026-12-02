@@ -33,10 +33,10 @@ for i, v in enumerate(VIDEOS):
                     '-q:v','2',str(IMG/f'v{i}_%05d.jpg')], check=True)
 print(len(list(IMG.glob('*.jpg'))), 'frames')""")
 
-code("""# 3. Build the 3D map (SuperPoint + LightGlue, EigenPlaces pairs). 20–60 min for ~1500 frames.
+code("""# 3. Build the 3D map (SuperPoint + LightGlue, MegaLoc pairs). 20–60 min for ~1500 frames.
 from hloc import extract_features, match_features, reconstruction, pairs_from_retrieval
 import pycolmap
-retrieval_conf = extract_features.confs['eigenplaces']  # NetVLAD's ETH download server times out
+retrieval_conf = extract_features.confs['megaloc']  # NetVLAD's ETH download server times out
 feature_conf = extract_features.confs['superpoint_aachen']
 matcher_conf = match_features.confs['superpoint+lightglue']
 refs = sorted(p.name for p in IMG.glob('*.jpg'))
