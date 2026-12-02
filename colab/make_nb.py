@@ -12,19 +12,23 @@ Runtime → Change runtime type → **T4 GPU**. Run the cells in order.
 4. Run cell 5 to start the server; open the printed link's `vps.html` URL on the phone.""")
 
 code("""# 1. Install (about 3 min)
-!pip -q install pycolmap==3.11.1 kornia
+!pip -q install pycolmap kornia
 !git clone --quiet --recursive https://github.com/cvg/Hierarchical-Localization /content/hloc
 !pip -q install -e /content/hloc
 !wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
 !pip -q install flask flask-cors
-from google.colab import drive; drive.mount('/content/drive')""")
+from google.colab import drive; drive.mount('/content/drive')
+import sys; sys.path.insert(0, '/content/hloc')  # the clone folder would otherwise shadow the hloc package
+import hloc, pycolmap; print('hloc OK |', 'pycolmap', pycolmap.__version__)""")
 
 code("""# 2. Extract frames: 2 per second, max 1280 px
 import glob, os, subprocess
 from pathlib import Path
+VIDEOS = ['/content/drive/MyDrive/house_vps.mp4']   # path(s) of your walk video(s) in Drive
 ROOT = Path('/content/drive/MyDrive/house_vps'); OUT = ROOT/'map'; IMG = Path('/content/frames')
 OUT.mkdir(parents=True, exist_ok=True); IMG.mkdir(exist_ok=True)
-for i, v in enumerate(sorted(glob.glob(str(ROOT/'*.mp4'))+sorted(glob.glob(str(ROOT/'*.MOV'))))):
+for i, v in enumerate(VIDEOS):
+    assert os.path.exists(v), f'Video not found: {v}'
     subprocess.run(['ffmpeg','-loglevel','error','-i',v,'-vf',"fps=2,scale='if(gt(iw,ih),1280,-2)':'if(gt(iw,ih),-2,1280)'",
                     '-q:v','2',str(IMG/f'v{i}_%05d.jpg')], check=True)
 print(len(list(IMG.glob('*.jpg'))), 'frames')""")
@@ -44,6 +48,7 @@ matches = match_features.main(matcher_conf, pairs, feature_conf['output'], OUT)
 model = reconstruction.main(OUT/'sfm', IMG, pairs, feats, matches,
         camera_mode=pycolmap.CameraMode.SINGLE, image_list=refs,
         mapper_options={'ba_global_max_num_iterations': 30})
+assert model is not None, 'Map build failed: frames did not match well enough (see log above). Record slower, with more light.'
 print(model.summary())""")
 
 code("""# 4. Check the map: registered frames and a top-down view of the camera path
