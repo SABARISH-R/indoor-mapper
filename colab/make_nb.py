@@ -85,7 +85,9 @@ app = Flask(__name__); CORS(app)
 @app.post('/localize')
 def localize():
     try: return _localize()
-    except Exception as e: return jsonify(ok=False, error=str(e)[:200])
+    except Exception as e:
+        import traceback; tb = traceback.format_exc(); print(tb)
+        return jsonify(ok=False, error=tb[-400:])
 
 def _localize():
     t0 = time.time()

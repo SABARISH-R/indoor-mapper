@@ -42,7 +42,8 @@ async function loop(){
       const r=await (await fetch(srv+'/localize',{method:'POST',body:blob})).json();
       const rt=Math.round(performance.now()-t);
       if(r.ok&&r.inliers>=40){last=r;track.push([r.x,r.y]);draw();}
-      const line=`${new Date().toLocaleTimeString()} ${r.ok?'OK':'lost'} inl=${r.inliers??0}/${r.matches??0} x=${(r.x??0).toFixed(2)} y=${(r.y??0).toFixed(2)} h=${(r.h??0).toFixed(2)} srv=${r.ms}ms total=${rt}ms`;
+      let line=`${new Date().toLocaleTimeString()} ${r.ok?'OK':'lost'} inl=${r.inliers??0}/${r.matches??0} x=${(r.x??0).toFixed(2)} y=${(r.y??0).toFixed(2)} h=${(r.h??0).toFixed(2)} srv=${r.ms}ms total=${rt}ms`;
+      if(r.error) line+=' ERROR: '+r.error;
       log.push(line); say(line+(r.ok&&r.inliers<40?'\n(few inliers, ignored)':''));
     }catch(e){say('Error: '+e.message);log.push('ERR '+e.message);await new Promise(r=>setTimeout(r,2000));}
     await new Promise(r=>setTimeout(r,500));
