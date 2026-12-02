@@ -71,6 +71,21 @@ from flask_cors import CORS
 from hloc import pairs_from_retrieval
 from hloc.localize_sfm import QueryLocalizer, pose_from_cluster
 from PIL import Image
+# hloc's main() rebuilds each model per call (~40 s/frame); keep one instance per model instead
+_models = {}
+def _cached(orig):
+    def dl(root, name):
+        Model = orig(root, name)
+        def make(conf):
+            k = (name, repr(sorted(conf.items())))
+            if k not in _models: _models[k] = Model(conf)
+            return _models[k]
+        return make
+    return dl
+if not getattr(extract_features, '_cached', False):
+    extract_features.dynamic_load = _cached(extract_features.dynamic_load)
+    match_features.dynamic_load = _cached(match_features.dynamic_load)
+    extract_features._cached = True
 model = pycolmap.Reconstruction(OUT/'sfm')
 plane = np.load(OUT/'plane.npy')
 db_names = [im.name for im in model.images.values()]
